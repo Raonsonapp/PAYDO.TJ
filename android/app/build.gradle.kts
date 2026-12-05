@@ -5,37 +5,25 @@ plugins {
 }
 
 android {
-    namespace = "tj.paydo.paydo_tj"
-
+    namespace = "tj.myfiles.app"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = "27.0.12077973"
+    ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
 
     defaultConfig {
-        applicationId = "tj.paydo.paydo_tj"
-
+        applicationId = "tj.myfiles.app"
         minSdk = 23
         targetSdk = flutter.targetSdkVersion
-
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
-
     buildTypes {
-        release {
-            signingConfig = signingConfigs.getByName("debug")
-        }
+        release { signingConfig = signingConfigs.getByName("debug") }
     }
 }
-
-flutter {
-    source = "../.."
-}
+flutter { source = "../.." }
