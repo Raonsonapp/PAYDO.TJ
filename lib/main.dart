@@ -203,6 +203,23 @@ class _FilesHomeState extends State<FilesHome> {
           Expanded(child:_statCard('Файлҳо','${_all.length}',Icons.folder_open_rounded)),
           const SizedBox(width:8),Expanded(child:_statCard('Ҳаҷми умумӣ',_size(total),Icons.storage_rounded)),
         ])),
+        const SizedBox(height:10),
+
+        if(_storageTotal>0) Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Container(
+          padding:const EdgeInsets.all(14),
+          decoration:BoxDecoration(color:const Color(0xFF101F32),borderRadius:BorderRadius.circular(16)),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Row(children:[const Icon(Icons.phone_android_rounded,color:Color(0xFF4BD2E6)),const SizedBox(width:8),
+              const Expanded(child:Text('Хотираи телефон',style:TextStyle(fontWeight:FontWeight.w700))),
+              Text(_size(_storageTotal-_storageFree) + ' / ' + _size(_storageTotal),style:const TextStyle(fontSize:12))]),
+            const SizedBox(height:9),
+            ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(
+              minHeight:9,value:(_storageTotal-_storageFree)/_storageTotal,
+              backgroundColor:const Color(0xFF26374B),color:(_storageTotal-_storageFree)/_storageTotal>.9?Colors.redAccent:const Color(0xFF39C8DE))),
+            const SizedBox(height:7),
+            Text('Истифода шудааст: ' + _size(_storageTotal-_storageFree) + '   •   Холӣ: ' + _size(_storageFree),
+              style:const TextStyle(fontSize:11,color:Color(0xFF91A6BE))),
+          ]))),
         const SizedBox(height:12),
         Padding(padding:const EdgeInsets.fromLTRB(16,10,16,8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           const Text('Филтр аз рӯйи намуд',style:TextStyle(fontWeight:FontWeight.w700,fontSize:18)),
@@ -275,7 +292,23 @@ class _FilesHomeState extends State<FilesHome> {
                     style:const TextStyle(fontWeight:FontWeight.w600,fontSize:14)),
                   subtitle:Text('${_label(f.kind)} • ${f.extension.toUpperCase()} • ${_date(f.modified)}',
                     maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:Color(0xFF91A6BE))),
-                  trailing:Text(_size(f.size),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:Color(0xFF55D7E8))),
+                  trailing:PopupMenuButton<String>(
+                    onSelected:(v){
+                      if(v=='rename') _renameFile(f);
+                      if(v=='copy') _copyOrMove(f,move:false);
+                      if(v=='move') _copyOrMove(f,move:true);
+                      if(v=='trash') _moveToTrash(f);
+                    },
+                    itemBuilder:(_)=>const [
+                      PopupMenuItem(value:'rename',child:Text('Номро иваз кардан')),
+                      PopupMenuItem(value:'copy',child:Text('Нусхабардорӣ')),
+                      PopupMenuItem(value:'move',child:Text('Кӯчондан')),
+                      PopupMenuItem(value:'trash',child:Text('Ба корзина')),
+                    ],
+                    child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.end,children:[
+                      Text(_size(f.size),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:Color(0xFF55D7E8))),
+                      const Icon(Icons.more_vert,size:18,color:Color(0xFF91A6BE)),
+                    ])),
                 ));
             })),
       ],
@@ -297,4 +330,82 @@ class _FilesHomeState extends State<FilesHome> {
       textAlign:TextAlign.center,style:TextStyle(color:Color(0xFF91A6BE),height:1.5)),
     const SizedBox(height:22),FilledButton.icon(onPressed:_requestAccess,icon:const Icon(Icons.lock_open_rounded),label:const Text('Додани иҷозат')),
   ])));
+}
+
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({super.key,required this.showHidden,required this.onHiddenChanged,
+    required this.onEditCategory,required this.categoryNames,required this.onRefreshStorage});
+  final bool showHidden;
+  final ValueChanged<bool> onHiddenChanged;
+  final Future<void> Function(FileKind) onEditCategory;
+  final Map<FileKind,String> categoryNames;
+  final VoidCallback onRefreshStorage;
+  @override
+  Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Настройка')),
+    body:ListView(padding:const EdgeInsets.all(16),children:[
+      const Text('Умумӣ',style:TextStyle(fontWeight:FontWeight.bold,color:Color(0xFF55D7E8))),
+      SwitchListTile(title:const Text('Нишон додани файлҳои пинҳонӣ'),
+        subtitle:const Text('Файлҳо ва ҷузвдонҳое, ки номашон бо нуқта сар мешавад'),
+        value:showHidden,onChanged:onHiddenChanged),
+      ListTile(leading:const Icon(Icons.refresh),title:const Text('Навсозии маълумоти хотира'),
+        onTap:onRefreshStorage),
+      const SizedBox(height:18),
+      const Text('Идоракунии категорияҳо',style:TextStyle(fontWeight:FontWeight.bold,color:Color(0xFF55D7E8))),
+      const SizedBox(height:6),
+      const Text('Категорияро интихоб кун, то ном ё пасвандҳои файлро тағйир диҳӣ.'),
+      ...FileKind.values.map((k)=>ListTile(
+        leading:const Icon(Icons.category_outlined),title:Text(categoryNames[k]??k.name),
+        subtitle:const Text('Ном ва пасвандҳои файлро тағйир додан'),
+        trailing:const Icon(Icons.edit_outlined),onTap:()=>onEditCategory(k))),
+      const SizedBox(height:18),
+      const Text('Эзоҳ: дастрасии ҷузвдонҳои муҳофизатшудаи Android аз ҷониби худи система маҳдуд мешавад.',
+        style:TextStyle(color:Colors.white60,fontSize:12)),
+    ]));
+}
+
+class TrashPage extends StatefulWidget {
+  const TrashPage({super.key,required this.items,required this.onChanged});
+  final List<Map<String,String>> items;
+  final Future<void> Function(List<Map<String,String>>) onChanged;
+  @override
+  State<TrashPage> createState()=>_TrashPageState();
+}
+class _TrashPageState extends State<TrashPage> {
+  late List<Map<String,String>> items;
+  @override
+  void initState(){super.initState();items=List<Map<String,String>>.from(widget.items);}
+  Future<void> _restore(Map<String,String> item) async {
+    try {
+      final source=File(item['trash']!);
+      final original=item['original']!;
+      final parent=Directory(File(original).parent.path); await parent.create(recursive:true);
+      var target=original;
+      if(await File(target).exists()) {
+        final f=File(original);
+        target=f.parent.path + '/restored_' + DateTime.now().millisecondsSinceEpoch.toString() + '_' + f.uri.pathSegments.last;
+      }
+      await source.rename(target);
+      items.remove(item); await widget.onChanged(items);
+      if(mounted)setState((){});
+    } catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Барқарор нашуд: $e')));}
+  }
+  Future<void> _delete(Map<String,String> item) async {
+    try {
+      final f=File(item['trash']!); if(await f.exists()) await f.delete();
+      items.remove(item); await widget.onChanged(items); if(mounted)setState((){});
+    } catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Нест карда нашуд: $e')));}
+  }
+  @override
+  Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Корзина')),
+    body:items.isEmpty?const Center(child:Text('Корзина холӣ аст')):ListView.builder(
+      itemCount:items.length,itemBuilder:(ctx,i){
+        final item=items[i];
+        return ListTile(leading:const Icon(Icons.delete_outline,color:Colors.orangeAccent),
+          title:Text(item['name']??'Файл'),subtitle:Text(item['original']??'',maxLines:1,overflow:TextOverflow.ellipsis),
+          trailing:PopupMenuButton<String>(onSelected:(v)=>v=='restore'?_restore(item):_delete(item),
+            itemBuilder:(_)=>const [PopupMenuItem(value:'restore',child:Text('Барқарор кардан')),
+              PopupMenuItem(value:'delete',child:Text('Нест кардани доимӣ'))]));
+      }));
 }
