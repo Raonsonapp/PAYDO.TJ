@@ -109,7 +109,8 @@ class _FilesHomeState extends State<FilesHome> {
           await for (final entity in directory.list(followLinks: false)) {
             final path = entity.path;
             final name = path.split('/').last;
-            if (name.startsWith('.')) continue;
+            if (!_showHidden && name.startsWith('.')) continue;
+            if (path.startsWith('/storage/emulated/0/MyFiles/Trash/')) continue;
             if (entity is Directory) {
               if (restricted.contains(path)) continue;
               pending.add(entity);
@@ -188,7 +189,9 @@ class _FilesHomeState extends State<FilesHome> {
           Text('MyFiles',style:TextStyle(fontSize:25,fontWeight:FontWeight.w800)),
           Text('Менеҷери файлҳои шумо',style:TextStyle(color:Color(0xFF91A6BE),fontSize:12)),
         ])),
-        IconButton(onPressed:_scan,icon:const Icon(Icons.refresh_rounded)),
+        IconButton(tooltip:'Корзина',onPressed:_openTrash,icon:const Icon(Icons.delete_outline_rounded)),
+        IconButton(tooltip:'Настройка',onPressed:_openSettings,icon:const Icon(Icons.settings_rounded)),
+        IconButton(onPressed:(){_scan();_loadStorage();},icon:const Icon(Icons.refresh_rounded)),
       ])),
       if (!_permission) Expanded(child:_accessCard()) else ...[
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:TextField(
@@ -239,6 +242,7 @@ class _FilesHomeState extends State<FilesHome> {
                 child:InkWell(
                   borderRadius:BorderRadius.circular(17),
                   onTap:()=>setState(()=>active?_selected.remove(k):_selected.add(k)),
+                  onLongPress:()=>_editCategory(k),
                   child:Padding(
                     padding:const EdgeInsets.symmetric(horizontal:14,vertical:10),
                     child:Row(children:[
@@ -287,10 +291,10 @@ class _FilesHomeState extends State<FilesHome> {
                 child:ListTile(onTap:()=>OpenFilex.open(f.file.path),
                   leading:Container(width:43,height:43,decoration:BoxDecoration(
                     color:_color(f.kind).withOpacity(.13),borderRadius:BorderRadius.circular(12)),
-                    child:Icon(_icon(f.kind),color:_color(f.kind))),
+                    child:Icon(_icon(_kindOf(f)),color:_color(_kindOf(f))),
                   title:Text(f.name,maxLines:1,overflow:TextOverflow.ellipsis,
                     style:const TextStyle(fontWeight:FontWeight.w600,fontSize:14)),
-                  subtitle:Text('${_label(f.kind)} • ${f.extension.toUpperCase()} • ${_date(f.modified)}',
+                  subtitle:Text('${_label(_kindOf(f))} • ${f.extension.toUpperCase()} • ${_date(f.modified)}',
                     maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:Color(0xFF91A6BE))),
                   trailing:PopupMenuButton<String>(
                     onSelected:(v){
