@@ -189,6 +189,7 @@ class _FilesHomeState extends State<FilesHome> {
           Text('MyFiles',style:TextStyle(fontSize:25,fontWeight:FontWeight.w800)),
           Text('Менеҷери файлҳои шумо',style:TextStyle(color:Color(0xFF91A6BE),fontSize:12)),
         ])),
+        IconButton(tooltip:'Сохтани ҷузвдон',onPressed:_createFolder,icon:const Icon(Icons.create_new_folder_outlined)),
         IconButton(tooltip:'Корзина',onPressed:_openTrash,icon:const Icon(Icons.delete_outline_rounded)),
         IconButton(tooltip:'Настройка',onPressed:_openSettings,icon:const Icon(Icons.settings_rounded)),
         IconButton(onPressed:(){_scan();_loadStorage();},icon:const Icon(Icons.refresh_rounded)),
@@ -301,12 +302,14 @@ class _FilesHomeState extends State<FilesHome> {
                       if(v=='rename') _renameFile(f);
                       if(v=='copy') _copyOrMove(f,move:false);
                       if(v=='move') _copyOrMove(f,move:true);
+                      if(v=='share') _shareFile(f);
                       if(v=='trash') _moveToTrash(f);
                     },
                     itemBuilder:(_)=>const [
                       PopupMenuItem(value:'rename',child:Text('Номро иваз кардан')),
                       PopupMenuItem(value:'copy',child:Text('Нусхабардорӣ')),
                       PopupMenuItem(value:'move',child:Text('Кӯчондан')),
+                      PopupMenuItem(value:'share',child:Text('Мубодила кардан')),
                       PopupMenuItem(value:'trash',child:Text('Ба корзина')),
                     ],
                     child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.end,children:[
