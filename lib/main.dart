@@ -94,15 +94,40 @@ class _FilesHomeState extends State<FilesHome> {
     try {
       final root = Directory('/storage/emulated/0');
       if (!await root.exists()) throw Exception('Хотираи дохилӣ ёфт нашуд');
-      await for (final entity in root.list(recursive: true, followLinks: false)) {
-        if (entity is! File) continue;
-        final path = entity.path;
-        if (path.contains('/Android/data/') || path.contains('/Android/obb/')) continue;
-        if (path.split('/').last.startsWith('.')) continue;
+      // Walk folders one by one. Android/data and Android/obb are restricted
+      // by modern Android versions; skip them before trying to list their contents.
+      final restricted = <String>{
+        '${root.path}/Android/data',
+        '${root.path}/Android/obb',
+      };
+      final pending = <Directory>[root];
+      while (pending.isNotEmpty) {
+        final directory = pending.removeLast();
+        final dirPath = directory.path;
+        if (restricted.any((p) => dirPath == p || dirPath.startsWith('$p/'))) continue;
         try {
-          final stat = await entity.stat();
-          if (stat.type == FileSystemEntityType.file) found.add(LocalFile(entity, stat.size, stat.modified));
-        } catch (_) {}
+          await for (final entity in directory.list(followLinks: false)) {
+            final path = entity.path;
+            final name = path.split('/').last;
+            if (name.startsWith('.')) continue;
+            if (entity is Directory) {
+              if (restricted.contains(path)) continue;
+              pending.add(entity);
+            } else if (entity is File) {
+              try {
+                final stat = await entity.stat();
+                if (stat.type == FileSystemEntityType.file) {
+                  found.add(LocalFile(entity, stat.size, stat.modified));
+                }
+              } catch (_) {
+                // Ignore files that become unavailable while scanning.
+              }
+            }
+          }
+        } catch (_) {
+          // Some Android/system folders cannot be listed. Skip that folder
+          // and continue scanning the rest of the shared internal storage.
+        }
       }
       found.sort((a,b) => b.modified.compareTo(a.modified));
       _all..clear()..addAll(found);
