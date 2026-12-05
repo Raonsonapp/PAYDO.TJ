@@ -242,6 +242,75 @@ class _FilesHomeState extends State<FilesHome> {
 
   String _date(DateTime d) => '${d.day.toString().padLeft(2,'0')}.${d.month.toString().padLeft(2,'0')}.${d.year}';
 
+
+  Future<void> _openStorageDetails() async {
+    await _loadStorage();
+    if (!mounted || _totalBytes <= 0) return;
+    final used = (_totalBytes - _freeBytes).clamp(0, _totalBytes);
+    final usedPercent = used / _totalBytes * 100;
+    final freePercent = _freeBytes / _totalBytes * 100;
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Хотираи телефон'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Пур шудааст: ${usedPercent.toStringAsFixed(1)}%', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        const SizedBox(height: 10),
+        ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
+          minHeight: 12, value: usedPercent / 100,
+          backgroundColor: const Color(0xFF26374B),
+          color: usedPercent >= 90 ? Colors.redAccent : const Color(0xFF39C8DE),
+        )),
+        const SizedBox(height: 14),
+        _storageLine('Истифода шудааст', _size(used), '${usedPercent.toStringAsFixed(1)}%'),
+        _storageLine('Хотираи холӣ', _size(_freeBytes), '${freePercent.toStringAsFixed(1)}%'),
+        _storageLine('Ҳаҷми умумӣ', _size(_totalBytes), '100%'),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Пӯшидан')),
+        TextButton(onPressed: () { Navigator.pop(ctx); _loadStorage(); }, child: const Text('Навсозӣ')),
+      ],
+    ));
+  }
+
+  Widget _storageLine(String label, String amount, String percent) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(children: [
+      Expanded(child: Text(label, style: const TextStyle(color: Color(0xFFB8C8D9)))),
+      Text(amount, style: const TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(width: 10),
+      SizedBox(width: 54, child: Text(percent, textAlign: TextAlign.end,
+        style: const TextStyle(color: Color(0xFF55D7E8), fontWeight: FontWeight.w700))),
+    ]),
+  );
+
+  Future<void> _openFile(LocalFile item) async {
+    try {
+      final result = await OpenFilex.open(item.file.path);
+      if (result.type != ResultType.done) {
+        _message('Файл кушода нашуд: ${result.message}. Агар барнома барои ин навъи файл набошад, онро насб кун ё бо барномаи дигар кушо.');
+      }
+    } catch (e) {
+      _message('Файл кушода нашуд: $e');
+    }
+  }
+
+  Future<void> _copyToDownloads(LocalFile item) async {
+    try {
+      final dir = Directory('/storage/emulated/0/Download');
+      await dir.create(recursive: true);
+      var target = '${dir.path}/${item.name}';
+      if (await File(target).exists()) {
+        final dot = item.name.lastIndexOf('.');
+        final base = dot > 0 ? item.name.substring(0, dot) : item.name;
+        final ext = dot > 0 ? item.name.substring(dot) : '';
+        target = '${dir.path}/${base}_copy_${DateTime.now().millisecondsSinceEpoch}$ext';
+      }
+      await item.file.copy(target);
+      _message('Нусха ба Downloads сабт шуд');
+    } catch (e) {
+      _message('Сабт ба Downloads иҷро нашуд: $e');
+    }
+  }
+
   Future<void> _editCategory(FileKind kind) async {
     final name = TextEditingController(text: _names[kind]);
     final ext = TextEditingController(text: (_extraExtensions[kind] ?? {}).join(', '));
@@ -409,26 +478,35 @@ class _FilesHomeState extends State<FilesHome> {
           const SizedBox(width: 8),
           Expanded(child: _stat('Ҳаҷми файлҳо', _size(_all.fold<int>(0,(a,b)=>a+b.size)), Icons.storage_rounded)),
         ])),
-        if (_totalBytes > 0) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 4), child: Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(color: const Color(0xFF101F32), borderRadius: BorderRadius.circular(15)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const Icon(Icons.phone_android_rounded, color: Color(0xFF4BD2E6)),
-              const SizedBox(width: 8),
-              const Expanded(child: Text('Хотираи телефон', style: TextStyle(fontWeight: FontWeight.w700))),
-              Text('${_size(used)} / ${_size(_totalBytes)}', style: const TextStyle(fontSize: 11)),
-            ]),
-            const SizedBox(height: 8),
-            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
-              minHeight: 9, value: (used / _totalBytes).clamp(0.0, 1.0),
-              backgroundColor: const Color(0xFF26374B),
-              color: used / _totalBytes > .9 ? Colors.redAccent : const Color(0xFF39C8DE),
-            )),
-            const SizedBox(height: 6),
-            Text('Истифода шудааст: ${_size(used)}  •  Холӣ: ${_size(_freeBytes)}',
-              style: const TextStyle(fontSize: 11, color: Color(0xFF91A6BE))),
-          ]),
+        if (_totalBytes > 0) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 4), child: Material(
+          color: const Color(0xFF101F32),
+          borderRadius: BorderRadius.circular(15),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(15),
+            onTap: _openStorageDetails,
+            child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Icons.phone_android_rounded, color: Color(0xFF4BD2E6)),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('Хотираи телефон', style: TextStyle(fontWeight: FontWeight.w700))),
+                Text('${(used / _totalBytes * 100).toStringAsFixed(1)}% пур', style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w800,
+                  color: used / _totalBytes > .9 ? Colors.redAccent : const Color(0xFF55D7E8))),
+                const Icon(Icons.chevron_right_rounded, color: Color(0xFF91A6BE)),
+              ]),
+              const SizedBox(height: 8),
+              ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
+                minHeight: 10, value: (used / _totalBytes).clamp(0.0, 1.0),
+                backgroundColor: const Color(0xFF26374B),
+                color: used / _totalBytes > .9 ? Colors.redAccent : const Color(0xFF39C8DE),
+              )),
+              const SizedBox(height: 6),
+              Text('Истифода шудааст: ${_size(used)}  •  Холӣ: ${_size(_freeBytes)}',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF91A6BE))),
+              const Align(alignment: Alignment.centerRight, child: Text('Барои тафсилот пахш кун ›',
+                style: TextStyle(fontSize: 10, color: Color(0xFF55D7E8)))),
+            ])),
+          ),
         )),
         Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 5), child: Row(children: [
           const Expanded(child: Text('Категорияҳо', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
@@ -494,7 +572,7 @@ class _FilesHomeState extends State<FilesHome> {
                 return Container(
                   decoration: BoxDecoration(color: const Color(0xFF101F32), borderRadius: BorderRadius.circular(14)),
                   child: ListTile(
-                    onTap: () => OpenFilex.open(f.file.path),
+                    onTap: () => _openFile(f),
                     leading: Container(width: 40, height: 40,
                       decoration: BoxDecoration(color: _color(kind).withOpacity(.15), borderRadius: BorderRadius.circular(11)),
                       child: Icon(_icon(kind), color: _color(kind))),
@@ -508,6 +586,7 @@ class _FilesHomeState extends State<FilesHome> {
                         if (v == 'copy') _copyMove(f, false);
                         if (v == 'move') _copyMove(f, true);
                         if (v == 'share') _share(f);
+                        if (v == 'downloads') _copyToDownloads(f);
                         if (v == 'trash') _toTrash(f);
                       },
                       itemBuilder: (_) => const [
@@ -515,6 +594,7 @@ class _FilesHomeState extends State<FilesHome> {
                         PopupMenuItem(value: 'copy', child: Text('Нусхабардорӣ')),
                         PopupMenuItem(value: 'move', child: Text('Кӯчондан')),
                         PopupMenuItem(value: 'share', child: Text('Мубодила')),
+                        PopupMenuItem(value: 'downloads', child: Text('Нусха ба Downloads')),
                         PopupMenuItem(value: 'trash', child: Text('Ба корзина')),
                       ],
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
