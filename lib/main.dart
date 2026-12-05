@@ -204,14 +204,41 @@ class _FilesHomeState extends State<FilesHome> {
           const SizedBox(width:8),Expanded(child:_statCard('Ҳаҷми умумӣ',_size(total),Icons.storage_rounded)),
         ])),
         const SizedBox(height:12),
-        Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          const Text('Филтр аз рӯйи намуд',style:TextStyle(fontWeight:FontWeight.w700)),
-          const SizedBox(height:6),
-          Wrap(spacing:6,runSpacing:0,children:FileKind.values.map((k)=>FilterChip(
-            label:Text(_label(k)),selected:_selected.contains(k),
-            onSelected:(v)=>setState(()=>v?_selected.add(k):_selected.remove(k)),
-            avatar:Icon(_icon(k),size:16,color:_color(k)),showCheckmark:true,visualDensity:VisualDensity.compact,
-          )).toList()),
+        Padding(padding:const EdgeInsets.fromLTRB(16,10,16,8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Филтр аз рӯйи намуд',style:TextStyle(fontWeight:FontWeight.w700,fontSize:18)),
+          const SizedBox(height:12),
+          GridView.count(
+            crossAxisCount:2,
+            shrinkWrap:true,
+            physics:const NeverScrollableScrollPhysics(),
+            crossAxisSpacing:12,
+            mainAxisSpacing:12,
+            childAspectRatio:2.55,
+            children:FileKind.values.map((k){
+              final active = _selected.contains(k);
+              return Material(
+                color:active?const Color(0xFF1B3445):const Color(0xFF101F32),
+                borderRadius:BorderRadius.circular(17),
+                child:InkWell(
+                  borderRadius:BorderRadius.circular(17),
+                  onTap:()=>setState(()=>active?_selected.remove(k):_selected.add(k)),
+                  child:Padding(
+                    padding:const EdgeInsets.symmetric(horizontal:14,vertical:10),
+                    child:Row(children:[
+                      Container(width:38,height:38,
+                        decoration:BoxDecoration(color:_color(k).withOpacity(.18),borderRadius:BorderRadius.circular(12)),
+                        child:Icon(_icon(k),color:_color(k),size:22)),
+                      const SizedBox(width:10),
+                      Expanded(child:Text(_label(k),maxLines:2,overflow:TextOverflow.ellipsis,
+                        style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600))),
+                      Icon(active?Icons.check_circle_rounded:Icons.circle_outlined,
+                        size:18,color:active?const Color(0xFF52D4E7):const Color(0xFF71849B)),
+                    ]),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
         ])),
         Padding(padding:const EdgeInsets.fromLTRB(16,4,16,8),child:Row(children:[
           const Text('Ҳаҷми аз',style:TextStyle(color:Color(0xFFB8C8D9))),
